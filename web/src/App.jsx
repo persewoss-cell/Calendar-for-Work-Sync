@@ -299,14 +299,16 @@ export default function App() {
         // toggleOnTop exists only in the PC app, where it is a system-wide shortcut.
         if (sc.enabled && name !== 'finishEdit' && name !== 'toggleOnTop' && !sc.keys.includes('Meta') && match(e, sc.keys)) { e.preventDefault(); shortcutAction(name); }
       }
-      if (!e.target.closest?.('input, textarea, select') && !dialog) {
+      // ← → page the calendar, but never while typing (inputs, the day editor's text box) or with an editor open.
+      const typing = e.target.isContentEditable || e.target.closest?.('input, textarea, select, [contenteditable]');
+      if (!typing && !dialog && !editor && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
         if (e.key === 'ArrowLeft') setAnchor(stepAnchor(sv, anchorRaw ?? anchorFor(sv, today), -1));
         if (e.key === 'ArrowRight') setAnchor(stepAnchor(sv, anchorRaw ?? anchorFor(sv, today), 1));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [s, shortcutAction, anchorRaw, today, dialog]);
+  }, [s, shortcutAction, anchorRaw, today, dialog, editor]);
 
   // ---------- desktop shell ----------
   useEffect(() => { if (me && isDesktop) desktop.applySettings(s); }, [me, s]);
