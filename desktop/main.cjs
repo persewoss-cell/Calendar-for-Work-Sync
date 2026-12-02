@@ -575,15 +575,28 @@ ipcMain.on('apply-settings', (_e, s) => applySettings(s));
 ipcMain.on('open-settings', (_e, tab) => openSettings(tab));
 ipcMain.on('login-mode', (_e, on) => setLoginMode(Boolean(on)));
 ipcMain.on('set-on-top', (_e, on) => setOnTop(Boolean(on)));
-// Backups: a copy of every twice-daily backup is also kept as a file on this PC (never deleted).
+// Backups: a copy of the twice-daily backup is also kept as a file on this PC. Automatic files are
+// kept for 30 days; manual ones (「수동」 in the name) are never deleted. Only our own backup files
+// in this folder are ever removed.
 const backupDir = () => path.join(app.getPath('documents'), '업무캘린더 백업');
-ipcMain.handle('save-backup-file', (_e, name, text) => {
-  const safe = path.basename(String(name || '')).replace(/[^\w.-]/g, '_');
-  if (!/\.json$/.test(safe) || typeof text !== 'string') return null;
+const KEEP_AUTO_DAYS = 30;
+function pruneBackupFiles() {
+  const limit = Date.now() - KEEP_AUTO_DAYS * 24 * 3600e3;
+  for (const f of fs.readdirSync(backupDir())) {
+    if (!/^workcal-backup-.*\.json$/.test(f) || f.includes('수동')) continue;
+    const full = path.join(backupDir(), f);
+    try { if (fs.statSync(full).mtimeMs < limit) fs.unlinkSync(full); } catch { /* in use or gone */ }
+  }
+}
+ipcMain.handle('save-backup-file', (_e, name, text, manual) => {
+  let safe = path.basename(String(name || '')).replace(/[^\w.-]/g, '_');
+  if (!/^workcal-backup-.*\.json$/.test(safe) || typeof text !== 'string') return null;
+  if (manual) safe = safe.replace(/\.json$/, '-수동.json');
   fs.mkdirSync(backupDir(), { recursive: true });
   const file = path.join(backupDir(), safe);
   fs.writeFileSync(`${file}.tmp`, text);
   fs.renameSync(`${file}.tmp`, file);
+  try { pruneBackupFiles(); } catch (err) { console.warn('[backup] prune failed', err.message); }
   return file;
 });
 ipcMain.on('open-backup-folder', () => {

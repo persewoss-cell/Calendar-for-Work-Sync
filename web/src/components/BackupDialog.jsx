@@ -12,11 +12,14 @@ const fmt = (d) => {
 };
 const kb = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 
-/** Save the current calendar as a file in 내 문서\업무캘린더 백업 (PC app only). */
-export async function savePcBackupFile() {
+/**
+ * Save the current calendar as a file in 내 문서\업무캘린더 백업 (PC app only). Automatic files are
+ * kept 30 days; manual ones get 「수동」 in the name and are kept.
+ */
+export async function savePcBackupFile(manual = false) {
   if (!desktop?.saveBackupFile) return null;
   const { fileName, snapshot } = await api.currentBackup();
-  return desktop.saveBackupFile(fileName, JSON.stringify(snapshot, null, 1));
+  return desktop.saveBackupFile(fileName, JSON.stringify(snapshot, null, 1), manual);
 }
 
 /**
@@ -43,7 +46,7 @@ export function BackupDialog({ onClose, onRestored }) {
 
   const backupNow = () => run('backup', async () => {
     await api.createBackup();
-    const path = await savePcBackupFile().catch(() => null);
+    const path = await savePcBackupFile(true).catch(() => null);
     await load();
     setMsg(path ? '서버와 이 PC(내 문서\\업무캘린더 백업)에 백업했습니다.' : '서버에 백업했습니다.');
   });
@@ -89,7 +92,7 @@ export function BackupDialog({ onClose, onRestored }) {
         <div>
           <b>자동 백업 · 매일 낮 12시, 밤 12시</b>
           <small>
-            서버에 보관{pcFiles ? ' + 이 PC의 내 문서\\업무캘린더 백업 폴더에 파일로도 저장 (2중)' : ''}.
+            서버에 보관{pcFiles ? ' + 이 PC의 내 문서\\업무캘린더 백업 폴더에 파일로도 저장 (2중, PC 파일은 최근 30일·수동 백업은 계속)' : ''}.
             {' '}최근 30일은 모두, 1년까지는 하루 1개, 그 이전은 한 달에 1개씩 보관합니다.
             {lastAuto && <> 마지막 자동 백업: {fmt(lastAuto.createdAt)}</>}
           </small>

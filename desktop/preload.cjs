@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('workcalDesktop', {
     return () => ipcRenderer.removeListener('settings-preview', handler);
   },
   setOnTop: (on) => ipcRenderer.send('set-on-top', Boolean(on)),
-  saveBackupFile: (name, text) => ipcRenderer.invoke('save-backup-file', String(name), String(text)),
+  saveBackupFile: (name, text, manual = false) => ipcRenderer.invoke('save-backup-file', String(name), String(text), Boolean(manual)),
   openBackupFolder: () => ipcRenderer.send('open-backup-folder'),
   getOnTop: () => ipcRenderer.invoke('get-on-top'),
   onOnTop: (cb) => {
