@@ -723,3 +723,15 @@ body.desktop-shell.login-mode .login-card { -webkit-app-region: no-drag; }
 .backup-kind { flex: none; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #e3f2fd; color: #1565c0; }
 .backup-kind.manual { background: #e8f5e9; color: #2e7d32; }
 .backup-kind.pre-restore { background: #fff3e0; color: #e65100; }
+.backup-settings { margin-top: 10px; border: 1px solid #e6ebf1; border-radius: 8px; padding: 4px 10px; }
+.backup-set-row { display: flex; align-items: center; gap: 6px; padding: 6px 0; flex-wrap: wrap; }
+.backup-set-row + .backup-set-row { border-top: 1px solid #f1f3f6; }
+.backup-set-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; color: #333; min-width: 118px; }
+.backup-set-value { flex: 1; min-width: 0; font-size: 13px; color: #2e7d32; }
+.backup-set-value.warn { color: #e65100; }
+.backup-set-value.path { color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.backup-pw-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; font-size: 13px; }
+.backup-pw-form .input { width: 180px; }
+.backup-pw-form small { flex-basis: 100%; color: #666; line-height: 1.45; }
+.backup-pw-form small.bad { color: #d32f2f; }
+.backup-pw-form > span { flex-basis: 100%; color: #333; }

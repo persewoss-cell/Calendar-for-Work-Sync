@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('workcalDesktop', {
   setOnTop: (on) => ipcRenderer.send('set-on-top', Boolean(on)),
   saveBackupFile: (name, text, manual = false) => ipcRenderer.invoke('save-backup-file', String(name), String(text), Boolean(manual)),
   openBackupFolder: () => ipcRenderer.send('open-backup-folder'),
+  getBackupFolder: () => ipcRenderer.invoke('backup-folder'),
+  chooseBackupFolder: () => ipcRenderer.invoke('choose-backup-folder'),
+  resetBackupFolder: () => ipcRenderer.invoke('reset-backup-folder'),
   getOnTop: () => ipcRenderer.invoke('get-on-top'),
   onOnTop: (cb) => {
     const handler = (_e, on) => cb(Boolean(on));

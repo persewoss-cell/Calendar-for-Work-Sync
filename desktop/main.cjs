@@ -578,26 +578,44 @@ ipcMain.on('set-on-top', (_e, on) => setOnTop(Boolean(on)));
 // Backups: a copy of the twice-daily backup is also kept as a file on this PC. Automatic files are
 // kept for 30 days; manual ones (「수동」 in the name) are never deleted. Only our own backup files
 // in this folder are ever removed.
-const backupDir = () => path.join(app.getPath('documents'), '업무캘린더 백업');
+const defaultBackupDir = () => path.join(app.getPath('documents'), '업무캘린더 백업');
+// The folder can be changed per PC in the backup window (remembered in this PC's config).
+const backupDir = () => config.backupDir || defaultBackupDir();
 const KEEP_AUTO_DAYS = 30;
 function pruneBackupFiles() {
   const limit = Date.now() - KEEP_AUTO_DAYS * 24 * 3600e3;
   for (const f of fs.readdirSync(backupDir())) {
-    if (!/^workcal-backup-.*\.json$/.test(f) || f.includes('수동')) continue;
+    if (!/^workcal-backup-.*\.(json|wcbak)$/.test(f) || f.includes('수동')) continue;
     const full = path.join(backupDir(), f);
     try { if (fs.statSync(full).mtimeMs < limit) fs.unlinkSync(full); } catch { /* in use or gone */ }
   }
 }
 ipcMain.handle('save-backup-file', (_e, name, text, manual) => {
   let safe = path.basename(String(name || '')).replace(/[^\w.-]/g, '_');
-  if (!/^workcal-backup-.*\.json$/.test(safe) || typeof text !== 'string') return null;
-  if (manual) safe = safe.replace(/\.json$/, '-수동.json');
+  if (!/^workcal-backup-.*\.(json|wcbak)$/.test(safe) || typeof text !== 'string') return null;
+  if (manual) safe = safe.replace(/\.(json|wcbak)$/, '-수동.$1');
   fs.mkdirSync(backupDir(), { recursive: true });
   const file = path.join(backupDir(), safe);
   fs.writeFileSync(`${file}.tmp`, text);
   fs.renameSync(`${file}.tmp`, file);
   try { pruneBackupFiles(); } catch (err) { console.warn('[backup] prune failed', err.message); }
   return file;
+});
+ipcMain.handle('backup-folder', () => ({ dir: backupDir(), isDefault: !config.backupDir }));
+ipcMain.handle('choose-backup-folder', async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(win, {
+    title: 'PC 백업 파일을 저장할 폴더', defaultPath: backupDir(), properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  config.backupDir = r.filePaths[0];
+  saveConfig();
+  return { dir: backupDir(), isDefault: false };
+});
+ipcMain.handle('reset-backup-folder', () => {
+  delete config.backupDir;
+  saveConfig();
+  return { dir: backupDir(), isDefault: true };
 });
 ipcMain.on('open-backup-folder', () => {
   fs.mkdirSync(backupDir(), { recursive: true });

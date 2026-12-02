@@ -46,7 +46,17 @@ export const api = {
   restoreBackup: (id) => request('POST', `/api/backups/${id}/restore`),
   restoreBackupFile: (snapshot) => request('POST', '/api/backups/restore-file', snapshot),
   deleteBackup: (id) => request('DELETE', `/api/backups/${id}`),
-  backupFileUrl: (id) => `/api/backups/${id}/file`,
+  setBackupPassword: (password) => request('PUT', '/api/backups/password', { password }),
+  /** An encrypted backup file: { name, text }. */
+  backupFile: async (id) => {
+    const res = await fetch(`/api/backups/${id}/file`, { credentials: 'include' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw Object.assign(new Error(data?.error || res.statusText), { status: res.status });
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'workcal-backup.wcbak';
+    return { name, text: await res.text() };
+  },
 
   days: (from, to) => request('GET', `/api/days?from=${from}&to=${to}`),
   setDayStyle: (date, patch) => request('PUT', `/api/days/${date}`, patch),

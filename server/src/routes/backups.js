@@ -8,6 +8,7 @@ import { Countdown } from '../models/Countdown.js';
 import { User } from '../models/User.js';
 import { notify } from '../lib/realtime.js';
 import { apply, collect, currentSlot, pack, toPrune, unpack, validate } from '../lib/backup.js';
+import { deriveNewKey, encryptSnapshot } from '../lib/backupCrypto.js';
 
 const models = { Event, DayStyle, Countdown, User };
 
@@ -50,10 +51,17 @@ export function startAutoBackups() {
   return setInterval(tick, 5 * 60e3);
 }
 
+// Backup files are always encrypted with the user's backup password; without one there is no file.
+async function encOf(userId) {
+  const u = await User.findById(userId, 'backupEnc').lean();
+  return u?.backupEnc?.key ? u.backupEnc : null;
+}
+const NEED_PASSWORD = { error: '백업 비밀번호를 먼저 정해 주세요.', code: 'need-password' };
+
 const listItem = (b) => ({ id: b._id, kind: b.kind, createdAt: b.createdAt, slot: b.slot, counts: b.counts, size: b.size });
 const fileName = (snap, when) => {
   const k = new Date(new Date(when).getTime() + 9 * 3600e3).toISOString(); // Korea time
-  return `workcal-backup-${snap.user?.username || 'user'}-${k.slice(0, 10)}-${k.slice(11, 13)}${k.slice(14, 16)}.json`;
+  return `workcal-backup-${snap.user?.username || 'user'}-${k.slice(0, 10)}-${k.slice(11, 13)}${k.slice(14, 16)}.wcbak`;
 };
 
 export const backupsRouter = Router();
@@ -62,7 +70,8 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 backupsRouter.get('/', wrap(async (req, res) => {
   const list = await Backup.find({ userId: req.user._id }, '-data').sort({ createdAt: -1 }).lean();
-  res.json({ backups: list.map(listItem), nextSlot: new Date(currentSlot().getTime() + 12 * 3600e3) });
+  const enc = await encOf(req.user._id);
+  res.json({ backups: list.map(listItem), nextSlot: new Date(currentSlot().getTime() + 12 * 3600e3), encryption: { set: Boolean(enc), setAt: enc?.setAt || null } });
 }));
 
 backupsRouter.post('/', wrap(async (req, res) => {
@@ -70,18 +79,31 @@ backupsRouter.post('/', wrap(async (req, res) => {
   res.status(201).json(listItem(b));
 }));
 
-// The current calendar as a backup file (the PC app saves this in 내 문서\업무캘린더 백업).
+// 백업 비밀번호 (set or change). Files made before a change still open with the old password.
+backupsRouter.put('/password', wrap(async (req, res) => {
+  const password = String(req.body?.password || '');
+  if (password.length < 4) return res.status(400).json({ error: '백업 비밀번호는 4자 이상으로 정해 주세요.' });
+  const enc = { ...deriveNewKey(password), setAt: new Date() };
+  await User.updateOne({ _id: req.user._id }, { $set: { backupEnc: enc } });
+  res.json({ set: true, setAt: enc.setAt });
+}));
+
+// The current calendar as an encrypted backup file (the PC app saves it in its backup folder).
 backupsRouter.get('/current', wrap(async (req, res) => {
+  const enc = await encOf(req.user._id);
+  if (!enc) return res.status(409).json(NEED_PASSWORD);
   const snap = await collect(models, req.user._id);
-  res.json({ fileName: fileName(snap, snap.createdAt), snapshot: snap });
+  res.json({ fileName: fileName(snap, snap.createdAt), file: encryptSnapshot(snap, enc) });
 }));
 
 backupsRouter.get('/:id/file', wrap(async (req, res) => {
   const b = await Backup.findOne({ _id: req.params.id, userId: req.user._id }).lean();
   if (!b) return res.status(404).json({ error: '백업을 찾을 수 없습니다.' });
+  const enc = await encOf(req.user._id);
+  if (!enc) return res.status(409).json(NEED_PASSWORD);
   const snap = await unpack(b.data.buffer ? Buffer.from(b.data.buffer) : b.data);
   res.setHeader('Content-Disposition', `attachment; filename="${fileName(snap, b.createdAt)}"`);
-  res.json(snap);
+  res.type('application/octet-stream').send(encryptSnapshot(snap, enc));
 }));
 
 async function restore(req, res, snap) {
