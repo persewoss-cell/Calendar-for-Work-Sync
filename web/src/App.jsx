@@ -28,6 +28,8 @@ import { EventDialog } from './components/EventDialog.jsx';
 import { autoCollapseMs, SettingsDialog } from './components/SettingsDialog.jsx';
 import { AccountDialog } from './components/AccountDialog.jsx';
 import { DateDialog, ExportDialog, HelpDialog, MobileDialog, SearchDialog } from './components/SmallDialogs.jsx';
+import { BackupDialog, savePcBackupFile } from './components/BackupDialog.jsx';
+import { currentSlot } from './lib/backupSlot.js';
 import { DayEditor } from './components/DayEditor.jsx';
 import { MobileShell } from './components/Mobile.jsx';
 import { ensureFonts, fontsInHtml } from './lib/fonts.js';
@@ -225,6 +227,26 @@ export default function App() {
   }, []);
   useEffect(() => { if (me && isDesktop) desktop.setCollapsed?.(collapsed); }, [me, collapsed]);
 
+  // Second copy of the twice-daily backup (PC app): a file in 내 문서\업무캘린더 백업 for each
+  // 12:00 / 00:00 slot, made while the app runs (or soon after it starts, if a slot was missed).
+  const userKey = me?.id;
+  useEffect(() => {
+    if (!userKey || !desktop?.saveBackupFile) return undefined;
+    const key = `wc_pc_backup_slot_${userKey}`;
+    const check = async () => {
+      const slot = currentSlot();
+      let last = 0;
+      try { last = Number(localStorage.getItem(key)) || 0; } catch { /* ignore */ }
+      if (last >= slot) return;
+      try {
+        if (await savePcBackupFile()) { try { localStorage.setItem(key, String(slot)); } catch { /* ignore */ } }
+      } catch { /* offline: try again on the next check */ }
+    };
+    const first = setTimeout(check, 30e3);
+    const timer = setInterval(check, 5 * 60e3);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [userKey]);
+
   // 「맨 위로」 (PC app): the calendar floats above all windows, fully opaque. The PC app owns the
   // state (button, tray menu and shortcut all go through it) and tells the page.
   const [onTop, setOnTop] = useState(false);
@@ -389,6 +411,7 @@ export default function App() {
     moveResize: () => desktop?.toggleMoveResize(),
     hideCalendar: () => desktop?.hide(),
     toggleTasks: () => updateSettings({ hideTasks: !s.hideTasks }),
+    openBackup: () => setDialog({ type: 'backup' }),
     openExport: () => setDialog({ type: 'export' }),
     openImport: () => setDialog({ type: 'import' }),
     openSettings: () => (desktop?.openSettings ? desktop.openSettings('calendar') : setDialog({ type: 'settings' })),
@@ -468,6 +491,7 @@ export default function App() {
       {dialog?.type === 'account' && (
         <AccountDialog me={me} onSaved={data.loadMe} onLogout={logout} onClose={() => setDialog(null)} />
       )}
+      {dialog?.type === 'backup' && <BackupDialog onClose={() => setDialog(null)} onRestored={() => data.refresh()} />}
       {dialog?.type === 'search' && <SearchDialog onPick={goTo} onClose={() => setDialog(null)} />}
       {dialog?.type === 'date' && <DateDialog value={today} onPick={goTo} onClose={() => setDialog(null)} />}
       {(dialog?.type === 'export' || dialog?.type === 'import') && (

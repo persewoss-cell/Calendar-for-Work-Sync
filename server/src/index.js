@@ -14,12 +14,15 @@ import { eventsRouter } from './routes/events.js';
 import { accountRouter } from './routes/account.js';
 import { crudRouter } from './routes/crud.js';
 import { daysRouter } from './routes/days.js';
+import { backupsRouter, startAutoBackups } from './routes/backups.js';
 import { Countdown } from './models/Countdown.js';
 
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '5mb' }));
+  const json = express.json({ limit: '5mb' });
+  // A backup file being restored can be bigger; that route reads its own body.
+  app.use((req, res, next) => (req.path === '/api/backups/restore-file' ? next() : json(req, res, next)));
   app.use(cookieParser());
 
   app.get('/healthz', (req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }));
@@ -28,6 +31,7 @@ export function createApp() {
   app.use('/api', accountRouter);
   app.use('/api/events', eventsRouter);
   app.use('/api/days', daysRouter);
+  app.use('/api/backups', backupsRouter);
   app.use('/api/countdowns', crudRouter(Countdown, 'countdowns', ['title', 'date', 'repeatYearly', 'color', 'visible']));
 
   // Serve the built web/PWA client from the same origin.
@@ -81,6 +85,7 @@ export async function start() {
   });
   io.on('connection', (socket) => socket.join(`user:${socket.data.userId}`));
   setIo(io);
+  startAutoBackups();
   server.listen(config.port, () => {
     console.log(`[server] http://localhost:${config.port}  (sign-up ${config.allowSignup ? 'open' : 'closed'})`);
   });

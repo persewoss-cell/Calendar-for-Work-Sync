@@ -129,6 +129,7 @@ export function MobileShell({
                 <button className="menu-item" onClick={actions.openSearch}><span className="menu-label">내용 검색</span></button>
                 <button className="menu-item" onClick={actions.openDate}><span className="menu-label">날짜 선택</span></button>
                 <button className="menu-item" onClick={actions.toggleTasks}><span className="menu-label">{s.hideTasks ? '예약된 작업 보이기' : '예약된 작업 숨기기'}</span></button>
+                <button className="menu-item" onClick={actions.openBackup}><span className="menu-label">백업</span></button>
                 <button className="menu-item" onClick={actions.openImport}><span className="menu-label">불러오기</span></button>
                 <button className="menu-item" onClick={actions.openExport}><span className="menu-label">내보내기</span></button>
                 <button className="menu-item" onClick={actions.openSettings}><span className="menu-label">캘린더 설정</span></button>
@@ -165,6 +166,7 @@ export function MobileShell({
               <button type="button" onClick={actions.openMobile}><span className="q q4"><Icon name="phone" /></span>기기 연결</button>
             </div>
             <div className="m-group">
+              <button type="button" onClick={actions.openBackup}><Icon name="clock" /> 백업 · 복원 <span>›</span></button>
               <button type="button" onClick={actions.openImport}><Icon name="upload" /> 불러오기 (엑셀·백업) <span>›</span></button>
               <button type="button" onClick={actions.openExport}><Icon name="download" /> 내보내기 <span>›</span></button>
               <button type="button" onClick={actions.logout}><Icon name="logout" /> 로그아웃 <span>›</span></button>

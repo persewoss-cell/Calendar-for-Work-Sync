@@ -575,6 +575,21 @@ ipcMain.on('apply-settings', (_e, s) => applySettings(s));
 ipcMain.on('open-settings', (_e, tab) => openSettings(tab));
 ipcMain.on('login-mode', (_e, on) => setLoginMode(Boolean(on)));
 ipcMain.on('set-on-top', (_e, on) => setOnTop(Boolean(on)));
+// Backups: a copy of every twice-daily backup is also kept as a file on this PC (never deleted).
+const backupDir = () => path.join(app.getPath('documents'), '업무캘린더 백업');
+ipcMain.handle('save-backup-file', (_e, name, text) => {
+  const safe = path.basename(String(name || '')).replace(/[^\w.-]/g, '_');
+  if (!/\.json$/.test(safe) || typeof text !== 'string') return null;
+  fs.mkdirSync(backupDir(), { recursive: true });
+  const file = path.join(backupDir(), safe);
+  fs.writeFileSync(`${file}.tmp`, text);
+  fs.renameSync(`${file}.tmp`, file);
+  return file;
+});
+ipcMain.on('open-backup-folder', () => {
+  fs.mkdirSync(backupDir(), { recursive: true });
+  shell.openPath(backupDir());
+});
 ipcMain.handle('get-on-top', () => onTop);
 ipcMain.handle('shortcut-status', () => shortcutStatus);
 ipcMain.on('activate-window', (e) => {

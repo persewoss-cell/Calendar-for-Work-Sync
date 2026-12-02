@@ -40,6 +40,14 @@ export const api = {
   styleUsage: () => request('GET', '/api/events/style-usage'),
   stripStyle: (props) => request('POST', '/api/events/strip-style', { props }),
 
+  backups: () => request('GET', '/api/backups'),
+  createBackup: () => request('POST', '/api/backups'),
+  currentBackup: () => request('GET', '/api/backups/current'),
+  restoreBackup: (id) => request('POST', `/api/backups/${id}/restore`),
+  restoreBackupFile: (snapshot) => request('POST', '/api/backups/restore-file', snapshot),
+  deleteBackup: (id) => request('DELETE', `/api/backups/${id}`),
+  backupFileUrl: (id) => `/api/backups/${id}/file`,
+
   days: (from, to) => request('GET', `/api/days?from=${from}&to=${to}`),
   setDayStyle: (date, patch) => request('PUT', `/api/days/${date}`, patch),
 

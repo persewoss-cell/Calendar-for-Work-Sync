@@ -185,6 +185,7 @@ export function Toolbar({ s, today, anchor, actions, countdowns, ddayActions, ve
           <Item onClick={actions.toggleTasks} right={<Icon name={s.hideTasks ? 'lock' : 'unlock'} size={14} />}>
             {s.hideTasks ? '예약된 작업 보이기' : '예약된 작업 숨기기'}
           </Item>
+          <Item icon="download" onClick={actions.openBackup}>백업</Item>
           <Item onClick={actions.openExport}>내보내기</Item>
           <Item onClick={actions.openImport}>불러오기</Item>
           <Item onClick={() => window.print()}>프린트</Item>
