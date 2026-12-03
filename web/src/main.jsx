@@ -18,7 +18,7 @@ function ClosedCard() {
 }
 
 const card = window.location.hash.match(/^#\/card\/(note|countdown)\/([a-f0-9]{24})$/);
-const settings = window.location.hash.match(/^#\/settings(?:\/(\w+))?$/);
+const settings = window.location.hash.match(/^#\/settings(?:\/([\w.]+))?$/);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

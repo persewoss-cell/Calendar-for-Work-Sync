@@ -352,6 +352,15 @@ export default function App() {
     data.setMe(null);
     setDialog(null);
   };
+  // 설정 → the given tab ('backup', 'account', …, or 'backup.export' for a section).
+  // The PC app shows settings in their own window; elsewhere as a dialog.
+  const openSettingsAt = (tab) => (desktop?.openSettings ? desktop.openSettings(tab) : setDialog({ type: 'settings', tab }));
+  // Logged out from the PC settings window (계정 tab): show the login screen here too.
+  useEffect(() => {
+    const onStorage = (e) => { if (e.key === 'wc_logout') data.setMe(null); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (me === undefined) return <div className="boot">불러오는 중…</div>;
   if (me === null) return <LoginScreen onLoggedIn={data.loadMe} />;
@@ -404,19 +413,19 @@ export default function App() {
     removeReminder: (item) => setDialog({ type: 'removeAlarm', item }),
     newReminder: () => setDialog({ type: 'event', item: { date: today, startTime: '09:00', reminder: 10 }, alarm: true }),
     collapse: toggleCollapsed,
-    openMobile: () => setDialog({ type: 'mobile' }),
-    openAccount: () => setDialog({ type: 'account' }),
+    openMobile: () => openSettingsAt('devices'),
+    openAccount: () => openSettingsAt('account'),
     openSearch: () => setDialog({ type: 'search' }),
     openDate: () => setDialog({ type: 'date' }),
     moveResize: () => desktop?.toggleMoveResize(),
     hideCalendar: () => desktop?.hide(),
     toggleTasks: () => updateSettings({ hideTasks: !s.hideTasks }),
-    openBackup: () => setDialog({ type: 'backup' }),
-    openExport: () => setDialog({ type: 'export' }),
-    openImport: () => setDialog({ type: 'import' }),
-    openSettings: () => (desktop?.openSettings ? desktop.openSettings('calendar') : setDialog({ type: 'settings' })),
-    openHelp: () => setDialog({ type: 'help' }),
-    openAbout: () => (desktop?.openSettings ? desktop.openSettings('about') : setDialog({ type: 'settings', tab: 'about' })),
+    openBackup: () => openSettingsAt('backup'),
+    openExport: () => openSettingsAt('backup.export'),
+    openImport: () => openSettingsAt('backup.import'),
+    openSettings: () => openSettingsAt('calendar'),
+    openHelp: () => openSettingsAt('about.help'),
+    openAbout: () => openSettingsAt('about'),
     quit: () => desktop?.quit(),
     logout,
   };
@@ -486,7 +495,8 @@ export default function App() {
         />
       )}
       {dialog?.type === 'settings' && (
-        <SettingsDialog s={s} update={updateSettings} initialTab={dialog.tab} onClose={() => setDialog(null)} onOpenHelp={() => setDialog({ type: 'help' })} />
+        <SettingsDialog s={s} update={updateSettings} initialTab={dialog.tab} onClose={() => setDialog(null)}
+          me={me} onAccountSaved={data.loadMe} onLogout={logout} onDataChanged={() => data.refresh()} />
       )}
       {dialog?.type === 'account' && (
         <AccountDialog me={me} onSaved={data.loadMe} onLogout={logout} onClose={() => setDialog(null)} />

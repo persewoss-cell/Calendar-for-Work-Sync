@@ -50,7 +50,8 @@ export function DateDialog({ value, onPick, onClose }) {
   );
 }
 
-export function ExportDialog({ mode, s, onClose, onImported }) {
+/** 내보내기 or 불러오기 (the body; also shown in 설정 → 백업 및 데이터). */
+export function ExportBody({ mode, s, onImported }) {
   const [status, setStatus] = useState('');
   const [preview, setPreview] = useState(null); // xlsx: { fresh, dup, from, to, name }
   const fileRef = useRef(null);
@@ -137,7 +138,7 @@ export function ExportDialog({ mode, s, onClose, onImported }) {
   };
 
   return (
-    <Modal title={mode === 'export' ? '내보내기' : '불러오기'} onClose={onClose} width={440}>
+    <div className="export-body">
       {mode === 'export' ? (
         <div className="export-grid">
           <button className="big-btn" onClick={() => doExport('json')}><Icon name="download" /> 전체 백업 (JSON)<small>일정·D-day·설정</small></button>
@@ -179,16 +180,20 @@ export function ExportDialog({ mode, s, onClose, onImported }) {
         </div>
       )}
       {status && <p className="notice">{status}</p>}
-    </Modal>
+    </div>
   );
 }
 
-export function MobileDialog({ onClose }) {
+export function ExportDialog({ mode, s, onClose, onImported }) {
+  return <Modal title={mode === 'export' ? '내보내기' : '불러오기'} onClose={onClose} width={440}><ExportBody mode={mode} s={s} onImported={onImported} /></Modal>;
+}
+
+/** 휴대폰 연결: QR code to open the app on a phone, and how to install it. */
+export function MobilePanel() {
   const [qr, setQr] = useState('');
   const url = window.location.origin;
   useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 220 }).then(setQr); }, [url]);
   return (
-    <Modal title="모바일에서 사용하기" onClose={onClose} width={440}>
       <div className="mobile-connect">
         {qr && <img src={qr} alt="모바일 접속 QR 코드" width="180" height="180" />}
         <div>
@@ -201,11 +206,14 @@ export function MobileDialog({ onClose }) {
           </ul>
         </div>
       </div>
-    </Modal>
   );
 }
 
-export function HelpDialog({ onClose }) {
+export function MobileDialog({ onClose }) {
+  return <Modal title="모바일에서 사용하기" onClose={onClose} width={440}><MobilePanel /></Modal>;
+}
+
+export function HelpList() {
   const items = [
     ['날짜 칸 더블클릭 → 입력창', '날짜 칸을 더블클릭하면 입력창이 뜹니다. Enter는 저장, Ctrl+Enter 또는 Alt+Enter는 줄바꿈(새 일정)입니다. 줄을 지우면 그 일정이 삭제됩니다. 휴대폰에서는 한 번 누르면 열리고, Enter가 줄바꿈, ✓가 저장입니다.'],
     ['서식과 칸 색', '입력창 아래 도구로 고른 글자를 굵게·기울임·밑줄·취소선·글자색·글꼴·크기로 꾸밉니다. 글자색의 X는 기본 색으로 되돌립니다. ▣ 버튼은 그 날짜 칸의 배경색, 목록 버튼은 그 날짜의 목록 모양(점·번호·없음)을 바꿉니다.'],
@@ -217,13 +225,16 @@ export function HelpDialog({ onClose }) {
     ['D-day', '제목 줄의 타이머 아이콘(휴대폰은 D-day 탭)에서 D-day를 만듭니다. 대상 날짜 칸에 「D-day 방학」이 표시되고, 눈 아이콘을 켜 둔 D-day는 오늘 칸에 「D-45(방학)」처럼 남은 날이 나옵니다. 날짜가 지나면 사라집니다.'],
     ['알림', '알림을 설정한 일정은 시간이 되면 알림창과 소리로 알려줍니다. 종일 일정은 시각과 날짜(당일·전일·3일 전·일주일 전·직접 날짜 지정)로 울릴 때를 고릅니다. 제목 줄의 종 아이콘(휴대폰은 알림 탭)에서 다가오는 알림을 볼 수 있습니다.'],
     ['PC ↔ 모바일 동기화', '같은 아이디로 로그인한 모든 기기에 즉시 반영됩니다.'],
-    ['내보내기·불러오기·프린트', '메뉴에서 백업(JSON), iCalendar, CSV로 내보내고 불러오거나 인쇄할 수 있습니다.'],
+    ['백업', '매일 오전 9시·오후 3시에 서버(와 PC 앱이면 PC 폴더)에 자동 백업합니다. 설정 → 백업 및 데이터에서 지금 백업하기, 원하는 시점으로 복원, 백업 파일로 복원을 할 수 있습니다.'],
+    ['내보내기·불러오기·프린트', '설정 → 백업 및 데이터에서 JSON·iCalendar·CSV로 내보내고, 엑셀·백업·iCalendar 파일을 불러옵니다. 인쇄는 메뉴의 프린트입니다.'],
   ];
   return (
-    <Modal title="기능 소개" onClose={onClose} width={560}>
-      <dl className="help-list">
-        {items.map(([t, d]) => (<div key={t}><dt>{t}</dt><dd>{d}</dd></div>))}
-      </dl>
-    </Modal>
+    <dl className="help-list">
+      {items.map(([t, d]) => (<div key={t}><dt>{t}</dt><dd>{d}</dd></div>))}
+    </dl>
   );
+}
+
+export function HelpDialog({ onClose }) {
+  return <Modal title="기능 소개" onClose={onClose} width={560}><HelpList /></Modal>;
 }

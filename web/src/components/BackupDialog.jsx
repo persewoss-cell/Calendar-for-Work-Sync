@@ -68,7 +68,7 @@ function PasswordForm({ changing, onDone, onCancel }) {
  * files in a folder of the user's choice; manual backup; restore from a backup or a backup file.
  * Restoring first backs up the current state ("복원 전"), so a restore can be undone too.
  */
-export function BackupDialog({ onClose, onRestored }) {
+export function BackupPanel({ onRestored }) {
   const [list, setList] = useState(null);
   const [enc, setEnc] = useState(null); // { set, setAt }
   const [pwForm, setPwForm] = useState(false);
@@ -163,7 +163,7 @@ export function BackupDialog({ onClose, onRestored }) {
   const lastAuto = list?.find((b) => b.kind === 'auto');
 
   return (
-    <Modal title="백업" onClose={onClose} width={620} className="backup-dialog">
+    <div className="backup-panel">
       <div className="backup-info">
         <Icon name="clock" size={16} />
         <div>
@@ -242,6 +242,10 @@ export function BackupDialog({ onClose, onRestored }) {
           </div>
         ))}
       </div>
-    </Modal>
+    </div>
   );
+}
+
+export function BackupDialog({ onClose, onRestored }) {
+  return <Modal title="백업" onClose={onClose} width={620} className="backup-dialog"><BackupPanel onRestored={onRestored} /></Modal>;
 }

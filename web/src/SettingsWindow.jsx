@@ -3,21 +3,29 @@ import { api } from './lib/api.js';
 import { mergeSettings, migrateSettings } from './lib/settings.js';
 import { desktop } from './lib/desktop.js';
 import { SettingsDialog } from './components/SettingsDialog.jsx';
-import { HelpDialog } from './components/SmallDialogs.jsx';
 
 /**
  * Desktop app only: the settings screen in its own window, so it can be moved anywhere on the
  * screen. Every change is sent straight to the calendar window for a live preview, and saved.
  */
-export default function SettingsWindow({ tab }) {
+const tabFromHash = () => window.location.hash.match(/^#\/settings(?:\/([\w.]+))?$/)?.[1] || 'calendar';
+
+export default function SettingsWindow({ tab: firstTab }) {
   const [s, setS] = useState(null);
-  const [help, setHelp] = useState(false);
+  const [me, setMe] = useState(null);
+  const [tab, setTab] = useState(firstTab || 'calendar');
+  // The PC app reuses this window for 「백업」「계정」…: only the address's #… part changes.
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const pending = useRef({});
   const timer = useRef(null);
 
   useEffect(() => {
     document.body.classList.add('settings-window-body');
-    api.me().then((m) => setS(mergeSettings({ ...m.settings, ...(migrateSettings(m.settings) || {}) }))).catch(() => {});
+    api.me().then((m) => { setMe(m); setS(mergeSettings({ ...m.settings, ...(migrateSettings(m.settings) || {}) })); }).catch(() => {});
   }, []);
 
   const flush = () => {
@@ -42,12 +50,17 @@ export default function SettingsWindow({ tab }) {
     return () => window.removeEventListener('beforeunload', onUnload);
   }, []);
 
+  const logout = async () => {
+    await flush();
+    await api.logout().catch(() => {});
+    try { localStorage.setItem('wc_logout', String(Date.now())); } catch { /* ignore */ } // the calendar window shows the login screen
+    window.close();
+  };
+
   if (!s) return <div className="boot dark">설정을 불러오는 중…</div>;
   return (
-    <>
-      <SettingsDialog s={s} update={update} standalone initialTab={tab || 'calendar'}
-        onClose={() => flush().then(() => window.close())} onOpenHelp={() => setHelp(true)} />
-      {help && <HelpDialog onClose={() => setHelp(false)} />}
-    </>
+    <SettingsDialog s={s} update={update} standalone initialTab={tab}
+      onClose={() => flush().then(() => window.close())}
+      me={me} onAccountSaved={() => api.me().then(setMe).catch(() => {})} onLogout={logout} />
   );
 }

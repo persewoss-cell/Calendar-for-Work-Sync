@@ -3,7 +3,7 @@ import { Modal, Row, Section } from './Modal.jsx';
 import { Icon } from './Icon.jsx';
 import { api } from '../lib/api.js';
 
-export function AccountDialog({ me, onSaved, onLogout, onClose }) {
+export function AccountPanel({ me, onSaved, onLogout }) {
   const [name, setName] = useState(me.name || '');
   const [pw, setPw] = useState({ current: '', next: '', next2: '' });
   const [msg, setMsg] = useState('');
@@ -12,7 +12,7 @@ export function AccountDialog({ me, onSaved, onLogout, onClose }) {
     try {
       await api.updateAccount({ name });
       setMsg('이름을 바꿨습니다.');
-      onSaved();
+      onSaved?.();
     } catch (e) {
       setMsg(e.message);
     }
@@ -30,7 +30,7 @@ export function AccountDialog({ me, onSaved, onLogout, onClose }) {
   };
 
   return (
-    <Modal title="계정 설정" onClose={onClose} width={520}>
+    <div className="account-panel">
       <div className="account-head">
         <span className="avatar"><Icon name="user" /></span>
         <div>
@@ -60,6 +60,10 @@ export function AccountDialog({ me, onSaved, onLogout, onClose }) {
         </Row>
       </Section>
       {msg && <p className="notice">{msg}</p>}
-    </Modal>
+    </div>
   );
+}
+
+export function AccountDialog({ onClose, ...props }) {
+  return <Modal title="계정 설정" onClose={onClose} width={520}><AccountPanel {...props} /></Modal>;
 }

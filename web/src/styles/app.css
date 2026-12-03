@@ -735,3 +735,25 @@ body.desktop-shell.login-mode .login-card { -webkit-app-region: no-drag; }
 .backup-pw-form small { flex-basis: 100%; color: #666; line-height: 1.45; }
 .backup-pw-form small.bad { color: #d32f2f; }
 .backup-pw-form > span { flex-basis: 100%; color: #333; }
+/* settings tabs that hold whole panels (백업 및 데이터, 계정, 기기 연결, 기능 소개) */
+.set-panel { padding: 12px 14px; }
+.set-panel .account-panel .set-section { background: none; margin-bottom: 8px; }
+.set-panel .backup-list { max-height: 360px; }
+.set-panel .help-list { margin: 0; }
+/* Wide panels must not stretch the settings page past a phone screen. */
+.settings-content { min-width: 0; }
+.set-panel { min-width: 0; overflow-wrap: anywhere; }
+.set-panel .set-row { min-width: 0; }
+@media (max-width: 560px) {
+  .set-panel { padding: 10px 8px; }
+  .backup-set-label { min-width: 0; }
+  .backup-pw-form .input { width: 100%; }
+  .backup-row { flex-wrap: wrap; }
+  .backup-main { flex-basis: 60%; }
+  .export-grid .big-btn { width: 100%; }
+}
+@media (max-width: 720px) {
+  /* Phone: the settings sheet is exactly the screen's width, so the tab strip scrolls inside it. */
+  .settings-window { width: 100vw; max-width: 100vw; }
+  .settings-main, .settings-nav { min-width: 0; max-width: 100%; }
+}

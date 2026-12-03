@@ -9,6 +9,9 @@ import { HOLIDAY_REGIONS } from '../lib/holidays.js';
 import { playSound, SOUNDS } from '../lib/sound.js';
 import { desktop, isDesktop } from '../lib/desktop.js';
 import { WEEKDAYS } from '../lib/date.js';
+import { BackupPanel } from './BackupDialog.jsx';
+import { AccountPanel } from './AccountDialog.jsx';
+import { ExportBody, HelpList, MobilePanel } from './SmallDialogs.jsx';
 import { availableKeys, MODIFIERS, modifierLabel, splitShortcut } from '../lib/shortcuts.js';
 
 export const APP_VERSION = '1.0.0';
@@ -18,6 +21,9 @@ const TABS = [
   { id: 'cell', label: '셀', icon: 'note' },
   { id: 'font', label: '글꼴 및 색상', icon: 'settings' },
   { id: 'advanced', label: '고급', icon: 'move' },
+  { id: 'backup', label: '백업 및 데이터', icon: 'download' },
+  { id: 'account', label: '계정', icon: 'user' },
+  { id: 'devices', label: '기기 연결', icon: 'phone' },
   { id: 'about', label: '제품 정보', icon: 'info' },
 ];
 
@@ -200,8 +206,22 @@ export const autoCollapseMs = (a) => ((Number(a.h) || 0) * 3600 + (Number(a.m) |
 
 const ITEM_PROP = { editFontFamily: ['font-family', '글꼴'], editFontSize: ['font-size', '크기'], editTextColor: ['color', '색'] };
 
-export function SettingsDialog({ s, update, onClose, initialTab = 'calendar', onOpenHelp, standalone = false }) {
-  const [tab, setTab] = useState(initialTab);
+/**
+ * 캘린더 설정. `initialTab` may name a section too, e.g. 'backup.export' opens 백업 및 데이터 at 내보내기.
+ * `me`, `onAccountSaved`, `onLogout`, `onDataChanged` serve the 계정 and 백업 및 데이터 tabs.
+ */
+export function SettingsDialog({ s, update, onClose, initialTab = 'calendar', standalone = false, me, onAccountSaved, onLogout, onDataChanged }) {
+  const [tabId, section] = String(initialTab || 'calendar').split('.');
+  const [tab, setTab] = useState(TABS.some((t) => t.id === tabId) ? tabId : 'calendar');
+  // Opened again on another tab (e.g. the PC settings window is already open): follow it.
+  useEffect(() => { if (TABS.some((t) => t.id === tabId)) setTab(tabId); }, [initialTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const contentRef = useRef(null);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    if (section) setTimeout(() => el.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    else el.scrollTop = 0;
+  }, [initialTab, tab, section]);
   const set = (k) => (v) => update({ [k]: v });
   const setText = (k) => (v) => update({ calText: { ...s.calText, [k]: v } });
 
@@ -309,7 +329,7 @@ export function SettingsDialog({ s, update, onClose, initialTab = 'calendar', on
               기본 설정으로 사용
             </button>
           </nav>
-          <div className="settings-content">
+          <div className="settings-content" ref={contentRef}>
             <h1>{tab === 'about' ? '캘린더 목록 정보' : current.label}</h1>
 
             {tab === 'calendar' && (
@@ -488,15 +508,49 @@ export function SettingsDialog({ s, update, onClose, initialTab = 'calendar', on
               </>
             )}
 
+            {tab === 'backup' && (
+              <>
+                <Section title="백업">
+                  <div className="set-panel"><BackupPanel onRestored={onDataChanged} /></div>
+                </Section>
+                <div data-section="export">
+                  <Section title="내보내기">
+                    <div className="set-panel"><ExportBody mode="export" s={s} /></div>
+                  </Section>
+                </div>
+                <div data-section="import">
+                  <Section title="불러오기">
+                    <div className="set-panel"><ExportBody mode="import" s={s} onImported={onDataChanged} /></div>
+                  </Section>
+                </div>
+              </>
+            )}
+
+            {tab === 'account' && (
+              <Section title="내 계정">
+                <div className="set-panel">
+                  {me ? <AccountPanel me={me} onSaved={onAccountSaved} onLogout={onLogout} /> : <p className="muted">불러오는 중…</p>}
+                </div>
+              </Section>
+            )}
+
+            {tab === 'devices' && (
+              <Section title="휴대폰 연결">
+                <div className="set-panel"><MobilePanel /></div>
+              </Section>
+            )}
+
             {tab === 'about' && (
               <>
                 <Section title="소프트웨어 정보">
                   <Row label={`캘린더 목록: ${APP_VERSION}`} />
                   <Row label={`실행 환경: ${isDesktop ? 'PC 앱 (Electron)' : window.matchMedia('(display-mode: standalone)').matches ? '모바일/설치형 앱 (PWA)' : '웹 브라우저'}`} />
                 </Section>
-                <Section title="도움말">
-                  <Row label="기능 소개"><button className="link-btn" onClick={onOpenHelp}>자세히 보기 ›</button></Row>
-                </Section>
+                <div data-section="help">
+                  <Section title="기능 소개">
+                    <div className="set-panel"><HelpList /></div>
+                  </Section>
+                </div>
                 <Section title="저작권">
                   <Row label="Calendar for Work Sync — 개인 업무용으로 직접 만든 캘린더입니다." />
                 </Section>
