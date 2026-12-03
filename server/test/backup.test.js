@@ -2,13 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply, collect, currentSlot, pack, toPrune, unpack, validate } from '../src/lib/backup.js';
 
-test('slots are 00:00 and 12:00 Korea time', () => {
-  // 2026-12-02 11:59 KST = 02:59 UTC → slot 00:00 KST (= 12-01 15:00 UTC)
-  assert.equal(currentSlot(new Date('2026-12-02T02:59:00Z')).toISOString(), '2026-12-01T15:00:00.000Z');
-  // 12:00 KST exactly → its own slot (03:00 UTC)
-  assert.equal(currentSlot(new Date('2026-12-02T03:00:00Z')).toISOString(), '2026-12-02T03:00:00.000Z');
-  // 23:30 KST → 12:00 KST slot
-  assert.equal(currentSlot(new Date('2026-12-02T14:30:00Z')).toISOString(), '2026-12-02T03:00:00.000Z');
+test('slots are 09:00 and 15:00 Korea time', () => {
+  const slot = (utc) => currentSlot(new Date(utc)).toISOString();
+  // 08:59 KST (= 23:59 UTC the day before) → yesterday 15:00 KST (= 06:00 UTC)
+  assert.equal(slot('2026-12-02T23:59:00Z'), '2026-12-02T06:00:00.000Z');
+  // 09:00 KST exactly → its own slot (00:00 UTC)
+  assert.equal(slot('2026-12-03T00:00:00Z'), '2026-12-03T00:00:00.000Z');
+  // 14:59 KST → 09:00 KST
+  assert.equal(slot('2026-12-03T05:59:00Z'), '2026-12-03T00:00:00.000Z');
+  // 15:00 KST and 23:30 KST → 15:00 KST (06:00 UTC)
+  assert.equal(slot('2026-12-03T06:00:00Z'), '2026-12-03T06:00:00.000Z');
+  assert.equal(slot('2026-12-03T14:30:00Z'), '2026-12-03T06:00:00.000Z');
+  // 00:30 KST next day → still 15:00 KST of the previous day
+  assert.equal(slot('2026-12-03T15:30:00Z'), '2026-12-03T06:00:00.000Z');
 });
 
 test('thinning: 30 days all, then one a day for a year, then one a month', () => {

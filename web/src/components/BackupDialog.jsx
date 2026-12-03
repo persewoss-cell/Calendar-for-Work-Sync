@@ -64,7 +64,7 @@ function PasswordForm({ changing, onDone, onCancel }) {
 }
 
 /**
- * 백업: automatic backups (12:00 and 00:00) kept on the server and, in the PC app, also as encrypted
+ * 백업: automatic backups (09:00 and 15:00) kept on the server and, in the PC app, also as encrypted
  * files in a folder of the user's choice; manual backup; restore from a backup or a backup file.
  * Restoring first backs up the current state ("복원 전"), so a restore can be undone too.
  */
@@ -167,7 +167,7 @@ export function BackupDialog({ onClose, onRestored }) {
       <div className="backup-info">
         <Icon name="clock" size={16} />
         <div>
-          <b>자동 백업 · 매일 낮 12시, 밤 12시</b>
+          <b>자동 백업 · 매일 오전 9시, 오후 3시</b>
           <small>
             서버에 보관{pcFiles ? ' + 이 PC의 백업 폴더에 암호화된 파일로도 저장 (2중)' : ''}.
             {' '}서버는 최근 30일은 모두, 1년까지는 하루 1개, 그 이전은 한 달에 1개씩{pcFiles ? ', PC 파일은 최근 30일(수동 백업은 계속)' : ''} 보관합니다.

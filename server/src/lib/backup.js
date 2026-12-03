@@ -1,4 +1,4 @@
-// Backups: a full copy of a user's calendar, made at 12:00 and 00:00 Korea time (UTC+9, no DST)
+// Backups: a full copy of a user's calendar, made at 09:00 and 15:00 Korea time (UTC+9, no DST)
 // and on request, kept for a long time with thinning:
 //   last 30 days: every backup · up to a year: the newest of each day · older: the newest of each month.
 // Manual backups are kept (newest 200); "before restore" backups the newest 50.
@@ -10,13 +10,16 @@ const gunzip = promisify(zlib.gunzip);
 
 export const FORMAT = 'workcal-backup';
 const KST = 9 * 3600e3;
-const HALF_DAY = 12 * 3600e3;
 const DAY = 24 * 3600e3;
+export const SLOT_HOURS = [9, 15]; // Korea time
 
-/** The most recent backup slot (00:00 or 12:00 Korea time) at or before `now`. */
+/** The most recent backup slot (09:00 or 15:00 Korea time) at or before `now`. */
 export function currentSlot(now = new Date()) {
   const t = now.getTime() + KST;
-  return new Date(Math.floor(t / HALF_DAY) * HALF_DAY - KST);
+  const day = Math.floor(t / DAY) * DAY;
+  // today's slots, newest first, then yesterday's last one
+  const candidates = [...SLOT_HOURS].reverse().map((h) => day + h * 3600e3).concat(day - DAY + SLOT_HOURS.at(-1) * 3600e3);
+  return new Date(candidates.find((c) => c <= t) - KST);
 }
 
 const kstDay = (d) => new Date(d.getTime() + KST).toISOString().slice(0, 10);

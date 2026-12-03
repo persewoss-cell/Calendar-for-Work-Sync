@@ -31,7 +31,7 @@ async function prune(userId) {
 }
 
 /**
- * Twice a day (12:00 and 00:00 Korea time): back up every user whose backup for the current slot is
+ * Twice a day (09:00 and 15:00 Korea time): back up every user whose backup for the current slot is
  * missing. Checked every few minutes, so a slot missed while the server was asleep is made on waking.
  */
 export async function runAutoBackups() {
@@ -71,7 +71,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 backupsRouter.get('/', wrap(async (req, res) => {
   const list = await Backup.find({ userId: req.user._id }, '-data').sort({ createdAt: -1 }).lean();
   const enc = await encOf(req.user._id);
-  res.json({ backups: list.map(listItem), nextSlot: new Date(currentSlot().getTime() + 12 * 3600e3), encryption: { set: Boolean(enc), setAt: enc?.setAt || null } });
+  res.json({ backups: list.map(listItem), encryption: { set: Boolean(enc), setAt: enc?.setAt || null } });
 }));
 
 backupsRouter.post('/', wrap(async (req, res) => {

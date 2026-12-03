@@ -5,7 +5,7 @@ const backupSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, required: true },
     kind: { type: String, enum: ['auto', 'manual', 'pre-restore'], required: true },
-    slot: { type: Date, default: null }, // auto: the 00:00 / 12:00 (Korea time) slot it covers
+    slot: { type: Date, default: null }, // auto: the 09:00 / 15:00 (Korea time) slot it covers
     counts: { events: Number, days: Number, countdowns: Number },
     size: Number, // compressed bytes
     data: { type: Buffer, required: true },

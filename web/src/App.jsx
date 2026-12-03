@@ -228,7 +228,7 @@ export default function App() {
   useEffect(() => { if (me && isDesktop) desktop.setCollapsed?.(collapsed); }, [me, collapsed]);
 
   // Second copy of the twice-daily backup (PC app): a file in 내 문서\업무캘린더 백업 for each
-  // 12:00 / 00:00 slot, made while the app runs (or soon after it starts, if a slot was missed).
+  // 09:00 / 15:00 slot, made while the app runs (or soon after it starts, if a slot was missed).
   const userKey = me?.id;
   useEffect(() => {
     if (!userKey || !desktop?.saveBackupFile) return undefined;
