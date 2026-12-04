@@ -137,6 +137,7 @@ async function saveShell() {
 function pinToDesktop(win) {
   if (!win || win.isDestroyed() || (win === mainWin && (loginMode || onTop))) return;
   win.setSkipTaskbar(true); // re-applied: Windows can drop it after hide/show
+  winDesktop.setNoTaskbar(win, true); // the lasting way (Windows keeps it)
   winDesktop.attachToDesktop(win);
 }
 
@@ -148,6 +149,8 @@ function desktopWindows() {
 /** Push every calendar window back under the other programs, unless the user is using one of them. */
 function keepAtBottom() {
   const wins = desktopWindows();
+  // The calendar never has a taskbar button except on the login screen: put it right if Windows added one.
+  if (!loginMode) wins.forEach((w) => { if (winDesktop.setNoTaskbar(w, true)) w.setSkipTaskbar(true); });
   if (moveMode || loginMode || onTop || wins.some((w) => w.isFocused())) return;
   wins.forEach((w) => winDesktop.sendToBottom(w));
 }
@@ -315,6 +318,7 @@ function setLoginMode(on) {
   if (on) {
     if (moveMode) setMoveMode(false);
     winDesktop.detachFromDesktop(mainWin);
+    winDesktop.setNoTaskbar(mainWin, false);
     mainWin.setSkipTaskbar(false);
     mainWin.setTitle('업무 캘린더 - 로그인');
     const { workArea: w } = screen.getPrimaryDisplay();
@@ -364,6 +368,7 @@ function setVisible(visible) {
   if (!mainWin) return;
   if (visible) {
     mainWin.showInactive();
+    if (!loginMode) { mainWin.setSkipTaskbar(true); winDesktop.setNoTaskbar(mainWin, true); }
   } else {
     mainWin.hide();
   }
@@ -395,6 +400,7 @@ function setOnTop(on) {
       winDesktop.detachFromDesktop(mainWin);
       mainWin.setAlwaysOnTop(true, 'floating');
       mainWin.setSkipTaskbar(true);
+      winDesktop.setNoTaskbar(mainWin, true); // no owner now: without this Windows adds a taskbar button
       if (!mainWin.isVisible()) mainWin.showInactive();
       mainWin.moveTop();
     } else {

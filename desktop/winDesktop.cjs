@@ -18,6 +18,7 @@ function load() {
       FindWindowW: user32.func('intptr_t __stdcall FindWindowW(str16 cls, str16 name)'),
       FindWindowExW: user32.func('intptr_t __stdcall FindWindowExW(intptr_t parent, intptr_t after, str16 cls, str16 name)'),
       SetWindowLongPtrW: user32.func('intptr_t __stdcall SetWindowLongPtrW(intptr_t hwnd, int index, intptr_t value)'),
+      GetWindowLongPtrW: user32.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t hwnd, int index)'),
       SetWindowPos: user32.func('bool __stdcall SetWindowPos(intptr_t hwnd, intptr_t after, int x, int y, int cx, int cy, uint32_t flags)'),
       IsWindow: user32.func('bool __stdcall IsWindow(intptr_t hwnd)'),
       koffi,
@@ -34,6 +35,11 @@ function load() {
 }
 
 const GWLP_HWNDPARENT = -8;
+const GWL_EXSTYLE = -20;
+const WS_EX_TOOLWINDOW = 0x00000080;
+const WS_EX_APPWINDOW = 0x00040000;
+const SWP_NOZORDER = 0x0004;
+const SWP_FRAMECHANGED = 0x0020;
 const HWND_BOTTOM = 1;
 const SWP_NOSIZE = 0x0001;
 const SWP_NOMOVE = 0x0002;
@@ -98,6 +104,30 @@ function sendToBottom(win) {
   }
 }
 
+/**
+ * Never show a taskbar button for `win` (on = true): a "tool window" style that Windows keeps, unlike
+ * Electron's skipTaskbar, which Windows may undo after hide/show, activation or an owner change.
+ * Returns true when the style had to be (re)applied.
+ */
+function setNoTaskbar(win, on = true) {
+  const a = load();
+  if (!a || !win || win.isDestroyed()) return false;
+  try {
+    const h = hwndOf(win);
+    const cur = BigInt(a.GetWindowLongPtrW(h, GWL_EXSTYLE));
+    const want = on
+      ? (cur | BigInt(WS_EX_TOOLWINDOW)) & ~BigInt(WS_EX_APPWINDOW)
+      : cur & ~BigInt(WS_EX_TOOLWINDOW);
+    if (want === cur) return false;
+    a.SetWindowLongPtrW(h, GWL_EXSTYLE, Number(want));
+    a.SetWindowPos(h, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    return true;
+  } catch (err) {
+    console.warn('[desktop] taskbar style failed:', err.message);
+    return false;
+  }
+}
+
 /** True when the desktop window we attached to is gone (e.g. Explorer restarted). */
 function ownerLost(owner) {
   const a = load();
@@ -144,4 +174,4 @@ function watchForeground(onOtherWindow) {
   };
 }
 
-module.exports = { attachToDesktop, detachFromDesktop, sendToBottom, ownerLost, watchForeground, isSupported: () => Boolean(load()) };
+module.exports = { attachToDesktop, detachFromDesktop, sendToBottom, setNoTaskbar, ownerLost, watchForeground, isSupported: () => Boolean(load()) };
