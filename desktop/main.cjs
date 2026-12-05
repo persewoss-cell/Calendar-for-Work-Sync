@@ -155,12 +155,38 @@ function keepAtBottom() {
   wins.forEach((w) => winDesktop.sendToBottom(w));
 }
 
+/**
+ * Win+D / 바탕 화면 보기 hides every program. The calendar is part of the desktop, so when the
+ * desktop is what shows where the calendar should be, bring the calendar back above it. (A plain
+ * click on the desktop while programs cover the calendar changes nothing.)
+ */
+function showOnDesktop() {
+  const w = mainWin;
+  if (!w || w.isDestroyed() || loginMode || onTop || moveMode || !wantVisible) return;
+  const b = w.getBounds();
+  const pts = [
+    { x: b.x + b.width / 2, y: b.y + b.height / 2 },
+    { x: b.x + Math.min(40, b.width / 2), y: b.y + Math.min(20, b.height / 2) },
+  ].map((p) => (process.platform === 'win32' ? screen.dipToScreenPoint(p) : p));
+  if (!winDesktop.hiddenUnderDesktop(w, pts)) return;
+  if (w.isMinimized()) w.restore();
+  w.showInactive();
+  // Re-show it above the desktop without taking focus (the shell may have pushed it out of view).
+  w.setAlwaysOnTop(true);
+  w.setAlwaysOnTop(false);
+  winDesktop.setNoTaskbar(w, true);
+}
+
 let stopWatching = null;
 let bottomTimer = null;
 function startKeepingAtBottom() {
   if (process.platform !== 'win32' || bottomTimer) return;
   // Another program came to the front (e.g. an Explorer dialog) → make sure we did not come along.
-  stopWatching = winDesktop.watchForeground(() => setTimeout(keepAtBottom, 30));
+  // The desktop itself came to the front (Win+D, or a click on the desktop) → make sure we show.
+  stopWatching = winDesktop.watchForeground((hwnd) => {
+    if (winDesktop.isDesktopWindow(hwnd)) setTimeout(showOnDesktop, 150);
+    else setTimeout(keepAtBottom, 30);
+  });
   // Safety net in case an event is missed. Cheap: a no-op when we are already at the bottom.
   bottomTimer = setInterval(keepAtBottom, 1500);
 }
@@ -364,8 +390,10 @@ function openSettings(tab = 'calendar') {
   settingsWin.on('closed', () => { settingsWin = null; });
 }
 
+let wantVisible = true; // hidden on purpose (tray / shortcut) → don't bring it back after Win+D
 function setVisible(visible) {
   if (!mainWin) return;
+  wantVisible = Boolean(visible);
   if (visible) {
     mainWin.showInactive();
     if (!loginMode) { mainWin.setSkipTaskbar(true); winDesktop.setNoTaskbar(mainWin, true); }

@@ -1,9 +1,10 @@
-// Windows only: keep a window glued to the desktop.
+// Windows only: keep a window on the desktop, under every program and above the desktop icons.
 //
-// The window's owner is set to the desktop window (Progman, or the WorkerW that hosts the
-// desktop icons). Windows that belong to the desktop stay visible when the user presses
-// Win+D / "Show desktop", and never get a taskbar button. sendToBottom() keeps the window
-// under every normal app window, like a desktop widget.
+// The calendar must NOT be owned by the desktop window: that window belongs to Explorer, and a
+// cross-process owner joins the two programs' input state, after which Explorer's own popups
+// (submenus such as 새로 만들기 >, warning dialogs) can open behind other windows. Instead the
+// window is placed in the window order directly above the desktop icons, gets the tool-window style
+// (no taskbar button), and is brought back when the user shows the desktop (Win+D).
 
 let api;
 
@@ -21,9 +22,15 @@ function load() {
       GetWindowLongPtrW: user32.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t hwnd, int index)'),
       SetWindowPos: user32.func('bool __stdcall SetWindowPos(intptr_t hwnd, intptr_t after, int x, int y, int cx, int cy, uint32_t flags)'),
       IsWindow: user32.func('bool __stdcall IsWindow(intptr_t hwnd)'),
+      GetWindow: user32.func('intptr_t __stdcall GetWindow(intptr_t hwnd, uint32_t cmd)'),
+      GetClassNameW: user32.func('int __stdcall GetClassNameW(intptr_t hwnd, _Out_ uint8_t *buf, int max)'),
+      GetAncestor: user32.func('intptr_t __stdcall GetAncestor(intptr_t hwnd, uint32_t flags)'),
+      IsIconic: user32.func('bool __stdcall IsIconic(intptr_t hwnd)'),
       koffi,
     };
     // SetWinEventHook: tells us whenever another window comes to the foreground.
+    const POINT = koffi.struct('POINT', { x: 'int32_t', y: 'int32_t' });
+    api.WindowFromPoint = user32.func('__stdcall', 'WindowFromPoint', 'intptr_t', [POINT]);
     api.WinEventProc = koffi.proto('void __stdcall WinEventProc(intptr_t hook, uint32_t event, intptr_t hwnd, int32_t idObject, int32_t idChild, uint32_t thread, uint32_t time)');
     api.SetWinEventHook = user32.func('intptr_t __stdcall SetWinEventHook(uint32_t eventMin, uint32_t eventMax, intptr_t hmod, WinEventProc *proc, uint32_t pid, uint32_t tid, uint32_t flags)');
     api.UnhookWinEvent = user32.func('bool __stdcall UnhookWinEvent(intptr_t hook)');
@@ -40,7 +47,8 @@ const WS_EX_TOOLWINDOW = 0x00000080;
 const WS_EX_APPWINDOW = 0x00040000;
 const SWP_NOZORDER = 0x0004;
 const SWP_FRAMECHANGED = 0x0020;
-const HWND_BOTTOM = 1;
+const GW_HWNDPREV = 3;
+const GA_ROOT = 2;
 const SWP_NOSIZE = 0x0001;
 const SWP_NOMOVE = 0x0002;
 const SWP_NOACTIVATE = 0x0010;
@@ -66,41 +74,82 @@ function desktopOwner(a) {
   return progman;
 }
 
-/** Make `win` part of the desktop. Returns the owner handle, or null when unsupported. */
-function attachToDesktop(win) {
-  const a = load();
-  if (!a || !win || win.isDestroyed()) return null;
-  try {
-    const owner = desktopOwner(a);
-    if (isNull(owner)) return null;
-    a.SetWindowLongPtrW(hwndOf(win), GWLP_HWNDPARENT, owner);
-    sendToBottom(win);
-    return owner;
-  } catch (err) {
-    console.warn('[desktop] attach failed:', err.message);
-    return null;
-  }
+const same = (x, y) => !isNull(x) && !isNull(y) && BigInt(x) === BigInt(y);
+
+function className(a, hwnd) {
+  if (isNull(hwnd)) return '';
+  const buf = Buffer.alloc(512);
+  const n = a.GetClassNameW(hwnd, buf, 256);
+  return n > 0 ? buf.toString('utf16le', 0, n * 2) : '';
 }
 
-/** Undo attachToDesktop: a normal top-level window again (taskbar button, can come to the front). */
+/** Undo an owner set by older versions (the cause of Explorer popups opening behind windows). */
 function detachFromDesktop(win) {
   const a = load();
   if (!a || !win || win.isDestroyed()) return;
   try {
-    a.SetWindowLongPtrW(hwndOf(win), GWLP_HWNDPARENT, 0);
+    const h = hwndOf(win);
+    if (!isNull(a.GetWindowLongPtrW(h, GWLP_HWNDPARENT))) a.SetWindowLongPtrW(h, GWLP_HWNDPARENT, 0);
   } catch (err) {
     console.warn('[desktop] detach failed:', err.message);
   }
 }
 
-/** Put the window under all normal windows (just above the desktop icons). */
+/** Put the window just above the desktop icons: under all normal windows, but still visible. */
 function sendToBottom(win) {
   const a = load();
   if (!a || !win || win.isDestroyed()) return;
   try {
-    a.SetWindowPos(hwndOf(win), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    const h = hwndOf(win);
+    const host = desktopOwner(a);
+    if (isNull(host)) return;
+    const above = a.GetWindow(host, GW_HWNDPREV); // the window right above the desktop icons
+    if (same(above, h)) return; // already there
+    // SetWindowPos places our window *below* `above`, i.e. directly over the desktop.
+    a.SetWindowPos(h, isNull(above) ? 0 : above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   } catch (err) {
     console.warn('[desktop] sendToBottom failed:', err.message);
+  }
+}
+
+/** Keep `win` on the desktop layer (no owner, no taskbar button, above the icons). */
+function attachToDesktop(win) {
+  detachFromDesktop(win);
+  setNoTaskbar(win, true);
+  sendToBottom(win);
+  return Boolean(load());
+}
+
+/** Is this the desktop itself (what becomes active after Win+D or a click on the desktop)? */
+function isDesktopWindow(hwnd) {
+  const a = load();
+  if (!a) return false;
+  try {
+    const c = className(a, a.GetAncestor(hwnd, GA_ROOT) || hwnd);
+    return c === 'Progman' || c === 'WorkerW';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * After Win+D: true when the desktop (not our window, not another program) is what shows at the
+ * given screen points (physical pixels) of the calendar, or when the calendar was minimized.
+ */
+function hiddenUnderDesktop(win, points) {
+  const a = load();
+  if (!a || !win || win.isDestroyed()) return false;
+  try {
+    const h = hwndOf(win);
+    if (a.IsIconic(h)) return true;
+    return points.some((p) => {
+      const root = a.GetAncestor(a.WindowFromPoint({ x: Math.round(p.x), y: Math.round(p.y) }), GA_ROOT);
+      if (same(root, h)) return false;
+      const c = className(a, root);
+      return c === 'Progman' || c === 'WorkerW';
+    });
+  } catch {
+    return false;
   }
 }
 
@@ -124,17 +173,6 @@ function setNoTaskbar(win, on = true) {
     return true;
   } catch (err) {
     console.warn('[desktop] taskbar style failed:', err.message);
-    return false;
-  }
-}
-
-/** True when the desktop window we attached to is gone (e.g. Explorer restarted). */
-function ownerLost(owner) {
-  const a = load();
-  if (!a || isNull(owner)) return false;
-  try {
-    return !a.IsWindow(owner);
-  } catch {
     return false;
   }
 }
@@ -174,4 +212,4 @@ function watchForeground(onOtherWindow) {
   };
 }
 
-module.exports = { attachToDesktop, detachFromDesktop, sendToBottom, setNoTaskbar, ownerLost, watchForeground, isSupported: () => Boolean(load()) };
+module.exports = { attachToDesktop, detachFromDesktop, sendToBottom, setNoTaskbar, isDesktopWindow, hiddenUnderDesktop, watchForeground, isSupported: () => Boolean(load()) };
