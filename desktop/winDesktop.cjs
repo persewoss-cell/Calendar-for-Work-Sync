@@ -183,7 +183,8 @@ const WINEVENT_OUTOFCONTEXT = 0x0000;
 const WINEVENT_SKIPOWNPROCESS = 0x0002;
 
 let hook = null;
-let hookCallback = null; // must stay referenced, or it is garbage-collected while Windows still calls it
+let hookCallback = null;
+let hookActive = false; // must stay referenced, or it is garbage-collected while Windows still calls it
 
 /**
  * Call `onOtherWindow(hwnd)` whenever a window of another program becomes the foreground
@@ -193,7 +194,9 @@ function watchForeground(onOtherWindow) {
   const a = load();
   if (!a || hook) return () => {};
   try {
+    hookActive = true;
     hookCallback = a.koffi.register((_hook, _event, hwnd) => {
+      if (!hookActive) return; // already stopped: Windows may still deliver queued events
       try { onOtherWindow(hwnd); } catch { /* never throw into Windows */ }
     }, a.koffi.pointer(a.WinEventProc));
     hook = a.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, 0, hookCallback, 0, 0,
@@ -204,11 +207,13 @@ function watchForeground(onOtherWindow) {
     hook = null;
   }
   return () => {
+    hookActive = false;
     if (!hook) return;
     try { a.UnhookWinEvent(hook); } catch { /* ignore */ }
-    try { a.koffi.unregister(hookCallback); } catch { /* ignore */ }
+    // The callback is deliberately NOT unregistered: Windows can still call it for events already
+    // queued, and calling a freed callback crashes the app (seen at Windows shutdown). It is freed
+    // with the process.
     hook = null;
-    hookCallback = null;
   };
 }
 

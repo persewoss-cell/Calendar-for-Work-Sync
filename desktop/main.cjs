@@ -1,5 +1,5 @@
 const {
-  app, BrowserWindow, Tray, Menu, ipcMain, shell, globalShortcut, screen, nativeImage, net, dialog, session,
+  app, BrowserWindow, Tray, Menu, ipcMain, shell, globalShortcut, screen, nativeImage, net, dialog, session, powerMonitor,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -148,6 +148,7 @@ function desktopWindows() {
 
 /** Push every calendar window back under the other programs, unless the user is using one of them. */
 function keepAtBottom() {
+  if (quitting) return;
   const wins = desktopWindows();
   // The calendar never has a taskbar button except on the login screen: put it right if Windows added one.
   if (!loginMode) wins.forEach((w) => { if (winDesktop.setNoTaskbar(w, true)) w.setSkipTaskbar(true); });
@@ -179,11 +180,25 @@ function showOnDesktop() {
 
 let stopWatching = null;
 let bottomTimer = null;
+
+/**
+ * Leaving (종료, update install, Windows shutdown): stop everything that calls into Windows or is
+ * called by it, before the app starts tearing down. Safe to call more than once.
+ */
+function beginQuit() {
+  quitting = true;
+  clearInterval(bottomTimer);
+  bottomTimer = null;
+  try { stopWatching?.(); } catch { /* ignore */ }
+  stopWatching = null;
+  try { globalShortcut.unregisterAll(); } catch { /* ignore */ }
+}
 function startKeepingAtBottom() {
   if (process.platform !== 'win32' || bottomTimer) return;
   // Another program came to the front (e.g. an Explorer dialog) → make sure we did not come along.
   // The desktop itself came to the front (Win+D, or a click on the desktop) → make sure we show.
   stopWatching = winDesktop.watchForeground((hwnd) => {
+    if (quitting) return;
     if (winDesktop.isDesktopWindow(hwnd)) setTimeout(showOnDesktop, 150);
     else setTimeout(keepAtBottom, 30);
   });
@@ -303,6 +318,10 @@ function createMainWindow() {
   mainWin.on('close', (e) => {
     if (!quitting) { e.preventDefault(); mainWin.hide(); }
   });
+  // Windows is shutting down / signing out: close for real instead of hiding (hiding made Windows
+  // show 「앱을 닫고 종료합니다」), and stop the native hooks first so nothing calls into a closing app.
+  mainWin.on('query-session-end', () => beginQuit());
+  mainWin.on('session-end', () => { beginQuit(); app.quit(); });
   // Windows owned by the desktop are destroyed when Explorer restarts — come back.
   mainWin.on('closed', () => {
     mainWin = null;
@@ -699,10 +718,7 @@ if (!app.requestSingleInstanceLock()) {
     startKeepingAtBottom();
   });
   app.on('window-all-closed', (e) => e.preventDefault?.());
-  app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => {
-    globalShortcut.unregisterAll();
-    clearInterval(bottomTimer);
-    stopWatching?.();
-  });
+  app.on('before-quit', beginQuit);
+  app.on('will-quit', beginQuit);
+  powerMonitor.on('shutdown', () => { beginQuit(); app.quit(); });
 }
